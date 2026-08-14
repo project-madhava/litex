@@ -47,6 +47,7 @@ CPU_VARIANTS = {
     "linux+no-dsp":       "VexRiscv_LinuxNoDspFmax",
     "secure":             "VexRiscv_Secure",
     "secure+debug":       "VexRiscv_SecureDebug",
+    "standard+jtag":      "VexRiscv_JTAG",
 }
 
 # GCC Flags ----------------------------------------------------------------------------------------
@@ -78,6 +79,7 @@ GCC_FLAGS = {
     "linux+no-dsp":         "-march=rv32i2p0_ma    -mabi=ilp32",
     "secure":               "-march=rv32i2p0_ma    -mabi=ilp32",
     "secure+debug":         "-march=rv32i2p0_ma    -mabi=ilp32",
+    "standard+jtag":        "-march=rv32i2p0_m     -mabi=ilp32",
 }
 
 # VexRiscv Timer -----------------------------------------------------------------------------------
@@ -189,6 +191,10 @@ class VexRiscv(CPU, AutoCSR):
         if "debug" in variant:
             self.add_debug()
 
+        # Add JTAG (Optional)
+        if "jtag" in variant:
+            self.add_jtag()
+
     def set_reset_address(self, reset_address):
         self.reset_address = reset_address
         self.cpu_params.update(i_externalResetVector=Signal(32, reset=reset_address))
@@ -281,6 +287,29 @@ class VexRiscv(CPU, AutoCSR):
             o_debug_bus_rsp_data            = self.o_rsp_data,
             o_debug_resetOut                = self.o_resetOut,
             o_halted                        = self.o_halted,
+        )
+
+    def add_jtag(self):
+        debug_reset = Signal()
+
+        self.i_jtag_tdi = Signal()
+        self.i_jtag_tms = Signal()
+        self.i_jtag_tck = Signal()
+        self.o_jtag_tdo = Signal()
+        self.o_resetOut = Signal()
+
+        reset_debug_logic = Signal()
+
+        self.sync += debug_reset.eq(reset_debug_logic | ResetSignal())
+
+        self.cpu_params.update(
+            i_reset=ResetSignal() | self.reset | debug_reset,
+            i_debugReset=ResetSignal(),
+            i_jtag_tdi=self.i_jtag_tdi,
+            i_jtag_tms=self.i_jtag_tms,
+            i_jtag_tck=self.i_jtag_tck,
+            o_jtag_tdo=self.o_jtag_tdo,
+            o_debug_resetOut=self.o_resetOut
         )
 
     def add_cfu(self, cfu_filename):
